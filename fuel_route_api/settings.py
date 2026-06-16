@@ -38,13 +38,14 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "rest_framework",
-    "route_planner",
+    "route_planner.apps.RoutePlannerConfig",
 ]
 
 FUEL_PRICES_CSV = BASE_DIR / "fuel-prices-for-be-assessment.csv"
 VEHICLE_RANGE_MILES = 500
 VEHICLE_MPG = 10
 MAX_STATION_DETOUR_MILES = 50
+ROUTE_OPTIMIZATION_POINT_STRIDE = 8
 
 REST_FRAMEWORK = {
     "DEFAULT_RENDERER_CLASSES": [

@@ -31,7 +31,8 @@ Server: `http://127.0.0.1:8000`
 ```json
 {
   "start": "New York, NY",
-  "finish": "Los Angeles, CA"
+  "finish": "Los Angeles, CA",
+  "include_geometry": true
 }
 ```
 
@@ -58,6 +59,13 @@ curl -X POST http://127.0.0.1:8000/api/route/ \
 | 3 | [OSRM](https://project-osrm.org/) | Driving route + geometry |
 
 Fuel station coordinates are resolved offline from the CSV using `geonamescache` (no per-request geocoding).
+
+## Performance Notes
+
+- In-memory caching for geocoding, route results, and full route-plan responses
+- Startup warmup preloads fuel stations in background
+- Route points are sampled for fuel optimization on very long trips
+- Set `include_geometry=false` when testing latency without map payload
 
 ## Fuel Optimization
 

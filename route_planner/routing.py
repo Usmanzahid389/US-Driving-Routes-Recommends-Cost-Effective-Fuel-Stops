@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import lru_cache
 
 import requests
 
@@ -28,6 +29,19 @@ class RouteResult:
 
 def get_route(start: Coordinates, finish: Coordinates) -> RouteResult:
     """Fetch driving route from OSRM (single external API call)."""
+    return _cached_route(
+        round(start.lat, 6),
+        round(start.lon, 6),
+        round(finish.lat, 6),
+        round(finish.lon, 6),
+    )
+
+
+@lru_cache(maxsize=256)
+def _cached_route(start_lat: float, start_lon: float, finish_lat: float, finish_lon: float) -> RouteResult:
+    """Cache route by rounded coordinates to avoid repeat OSRM calls."""
+    start = Coordinates(lat=start_lat, lon=start_lon)
+    finish = Coordinates(lat=finish_lat, lon=finish_lon)
     coordinates = f"{start.lon},{start.lat};{finish.lon},{finish.lat}"
     url = f"{OSRM_BASE_URL}/{coordinates}"
     params = {"overview": "full", "geometries": "geojson", "steps": "false"}

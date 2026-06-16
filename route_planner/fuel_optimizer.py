@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from math import floor
 
 from django.conf import settings
 
@@ -44,6 +45,28 @@ def _station_route_position(station: FuelStation, route_points: tuple[RoutePoint
     return best_route_miles, best_distance
 
 
+def _build_route_grid(route_points: tuple[RoutePoint, ...], cell_size: float = 1.0) -> dict[tuple[int, int], list[RoutePoint]]:
+    grid: dict[tuple[int, int], list[RoutePoint]] = {}
+    for point in route_points:
+        key = (floor(point.lat / cell_size), floor(point.lon / cell_size))
+        grid.setdefault(key, []).append(point)
+    return grid
+
+
+def _nearby_route_points(
+    station: FuelStation,
+    grid: dict[tuple[int, int], list[RoutePoint]],
+    cell_size: float = 1.0,
+) -> list[RoutePoint]:
+    lat_bin = floor(station.lat / cell_size)
+    lon_bin = floor(station.lon / cell_size)
+    points: list[RoutePoint] = []
+    for lat_offset in (-1, 0, 1):
+        for lon_offset in (-1, 0, 1):
+            points.extend(grid.get((lat_bin + lat_offset, lon_bin + lon_offset), []))
+    return points
+
+
 def _stations_along_route(
     stations: tuple[FuelStation, ...],
     route_points: tuple[RoutePoint, ...],
@@ -54,11 +77,15 @@ def _stations_along_route(
     min_lon = min(point.lon for point in route_points) - 1.5
     max_lon = max(point.lon for point in route_points) + 1.5
 
+    route_grid = _build_route_grid(route_points)
+
     candidates: list[tuple[FuelStation, float]] = []
     for station in stations:
         if not (min_lat <= station.lat <= max_lat and min_lon <= station.lon <= max_lon):
             continue
-        position = _station_route_position(station, route_points)
+        candidate_points = _nearby_route_points(station, route_grid)
+        points_to_check = tuple(candidate_points) if candidate_points else route_points
+        position = _station_route_position(station, points_to_check)
         if position is None:
             continue
         route_miles, _ = position

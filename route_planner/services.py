@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
+from functools import lru_cache
+from copy import deepcopy
 
 from django.conf import settings
 
@@ -12,7 +14,29 @@ from .geo import geocode_us_location
 from .routing import get_route
 
 
-def build_route_plan(start_location: str, finish_location: str) -> dict:
+def _sample_route_points(route_points: tuple, total_distance_miles: float) -> tuple:
+    if not route_points:
+        return route_points
+    if total_distance_miles <= 700:
+        return route_points
+    stride = max(1, getattr(settings, "ROUTE_OPTIMIZATION_POINT_STRIDE", 8))
+    sampled = route_points[::stride]
+    if sampled[-1] != route_points[-1]:
+        sampled = sampled + (route_points[-1],)
+    return sampled
+
+
+def build_route_plan(start_location: str, finish_location: str, include_geometry: bool = True) -> dict:
+    normalized_start = " ".join(start_location.strip().split())
+    normalized_finish = " ".join(finish_location.strip().split())
+    result = deepcopy(_cached_route_plan(normalized_start, normalized_finish))
+    if not include_geometry:
+        result["route"]["geometry"] = None
+    return result
+
+
+@lru_cache(maxsize=256)
+def _cached_route_plan(start_location: str, finish_location: str) -> dict:
     with ThreadPoolExecutor(max_workers=2) as executor:
         start_future = executor.submit(geocode_us_location, start_location)
         finish_future = executor.submit(geocode_us_location, finish_location)
@@ -21,7 +45,8 @@ def build_route_plan(start_location: str, finish_location: str) -> dict:
 
     route = get_route(start, finish)
     stations = load_fuel_stations()
-    fuel_plan = plan_fuel_stops(route.points, route.total_distance_miles, stations)
+    optimization_points = _sample_route_points(route.points, route.total_distance_miles)
+    fuel_plan = plan_fuel_stops(optimization_points, route.total_distance_miles, stations)
 
     return {
         "start": {

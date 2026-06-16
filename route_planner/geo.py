@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 import re
 from dataclasses import dataclass
+from functools import lru_cache
 
 import requests
 
@@ -30,6 +31,12 @@ def haversine_miles(lat1: float, lon1: float, lat2: float, lon2: float) -> float
 
 def geocode_us_location(location: str) -> Coordinates:
     """Geocode a US location using Nominatim (OpenStreetMap)."""
+    normalized_location = " ".join(location.strip().split())
+    return _cached_geocode(normalized_location)
+
+
+@lru_cache(maxsize=1024)
+def _cached_geocode(location: str) -> Coordinates:
     params = {
         "q": location,
         "countrycodes": "us",
